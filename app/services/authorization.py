@@ -41,7 +41,7 @@ def ensure_permission(
 
     role_ids = [role.id for role in user.roles]
     if not role_ids:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="permission denied")
+        raise HTTPException(status_code=403, detail="Forbidden")
 
     rules = db.scalars(
         select(AccessRoleRule).where(
@@ -61,4 +61,4 @@ def ensure_permission(
         if owner_id == user.id and any(getattr(rule, own_field) for rule in rules):
             return
 
-    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="permission denied")
+    raise HTTPException(status_code=403, detail="Forbidden")

@@ -43,7 +43,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     if user is None or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
     if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="account is deactivated")
+        raise HTTPException(status_code=400, detail="Аккаунт деактивирован")
 
     token, jti, expires_at = create_access_token(user.id)
     db.add(AuthToken(jti=jti, user_id=user.id, expires_at=expires_at))
