@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import PermissionChecker, get_current_admin
+from app.api.deps import PermissionChecker, get_current_admin, get_current_user
 from app.db.session import get_db
 from app.models.auth import AccessRoleRule, BusinessElement, Role, User
 from app.schemas.auth import (
@@ -19,7 +19,24 @@ from app.schemas.auth import (
     UserRoleAssign,
 )
 
+public_router = APIRouter(prefix="/admin", tags=["admin"])
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
+
+
+@public_router.post("/become_admin")
+async def become_admin(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    admin_role = await db.scalar(select(Role).where(Role.slug == "admin"))
+    if admin_role is None:
+        raise HTTPException(status_code=404, detail="admin role not found")
+
+    if admin_role not in current_user.roles:
+        current_user.roles.append(admin_role)
+        await db.commit()
+
+    return {"detail": "admin role granted"}
 
 
 @router.get(

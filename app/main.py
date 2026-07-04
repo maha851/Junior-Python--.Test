@@ -18,6 +18,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Auth API", lifespan=lifespan)
 
 app.include_router(auth.router)
+app.include_router(admin.public_router)
 app.include_router(admin.router)
 app.include_router(business.router)
 

@@ -1,8 +1,7 @@
 from datetime import datetime, timezone
 
 import jwt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -12,18 +11,31 @@ from app.db.session import get_db
 from app.models.auth import AccessRoleRule, AuthToken, BusinessElement, User
 from app.services.authorization import ensure_admin
 
-bearer_scheme = HTTPBearer(auto_error=False)
+ACCESS_TOKEN_COOKIE_NAME = "access_token"
+
+
+def get_token_from_request(request: Request) -> str:
+    authorization = request.headers.get("Authorization")
+    if authorization:
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            raise HTTPException(status_code=401, detail="invalid token")
+        return token
+
+    token = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME)
+    if token is None:
+        raise HTTPException(status_code=401, detail="not authenticated")
+    return token
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    if credentials is None:
-        raise HTTPException(status_code=401, detail="not authenticated")
+    token_value = get_token_from_request(request)
 
     try:
-        payload = decode_access_token(credentials.credentials)
+        payload = decode_access_token(token_value)
         user_id = int(payload["sub"])
         jti = payload["jti"]
     except (jwt.PyJWTError, KeyError, ValueError):
