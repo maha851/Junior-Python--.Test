@@ -1,0 +1,138 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.db.session import get_db
+from app.models.auth import User
+from app.services.authorization import ensure_permission
+
+router = APIRouter(prefix="/business", tags=["business"])
+
+PRODUCTS = [
+    {"id": 1, "name": "Laptop", "owner_id": 1},
+    {"id": 2, "name": "Phone", "owner_id": 2},
+]
+ORDERS = [
+    {"id": 1, "number": "ORD-001", "owner_id": 2},
+    {"id": 2, "number": "ORD-002", "owner_id": 1},
+]
+
+
+class MockCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class MockUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+def get_mock_object(collection: list[dict], item_id: int) -> dict:
+    item = next((item for item in collection if item["id"] == item_id), None)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="object not found")
+    return item
+
+
+@router.get("/products")
+def list_products(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    ensure_permission(db, current_user, "products", "read")
+    return PRODUCTS
+
+
+@router.get("/products/{product_id}")
+def get_product(
+    product_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    item = get_mock_object(PRODUCTS, product_id)
+    ensure_permission(db, current_user, "products", "read", owner_id=item["owner_id"])
+    return item
+
+
+@router.post("/products", status_code=status.HTTP_201_CREATED)
+def create_product(
+    payload: MockCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    ensure_permission(db, current_user, "products", "create")
+    return {"id": 100, "name": payload.name, "owner_id": current_user.id}
+
+
+@router.patch("/products/{product_id}")
+def update_product(
+    product_id: int,
+    payload: MockUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    item = get_mock_object(PRODUCTS, product_id)
+    ensure_permission(db, current_user, "products", "update", owner_id=item["owner_id"])
+    return {**item, "name": payload.name}
+
+
+@router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_product(
+    product_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    item = get_mock_object(PRODUCTS, product_id)
+    ensure_permission(db, current_user, "products", "delete", owner_id=item["owner_id"])
+
+
+@router.get("/orders")
+def list_orders(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    ensure_permission(db, current_user, "orders", "read")
+    return ORDERS
+
+
+@router.get("/orders/{order_id}")
+def get_order(
+    order_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    item = get_mock_object(ORDERS, order_id)
+    ensure_permission(db, current_user, "orders", "read", owner_id=item["owner_id"])
+    return item
+
+
+@router.post("/orders", status_code=status.HTTP_201_CREATED)
+def create_order(
+    payload: MockCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    ensure_permission(db, current_user, "orders", "create")
+    return {"id": 100, "number": payload.name, "owner_id": current_user.id}
+
+
+@router.patch("/orders/{order_id}")
+def update_order(
+    order_id: int,
+    payload: MockUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    item = get_mock_object(ORDERS, order_id)
+    ensure_permission(db, current_user, "orders", "update", owner_id=item["owner_id"])
+    return {**item, "number": payload.name}
+
+
+@router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_order(
+    order_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    item = get_mock_object(ORDERS, order_id)
+    ensure_permission(db, current_user, "orders", "delete", owner_id=item["owner_id"])
