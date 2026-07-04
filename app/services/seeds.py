@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.security import get_password_hash
 from app.models.auth import AccessRoleRule, BusinessElement, Role, User
 
 
@@ -77,7 +77,7 @@ def seed_demo_data(db: Session) -> None:
         last_name="Admin",
         first_name="System",
         middle_name=None,
-        hashed_password=hash_password("admin12345"),
+        hashed_password=get_password_hash("admin12345"),
         roles=[admin],
     )
     demo_user = User(
@@ -85,7 +85,7 @@ def seed_demo_data(db: Session) -> None:
         last_name="User",
         first_name="Demo",
         middle_name=None,
-        hashed_password=hash_password("user12345"),
+        hashed_password=get_password_hash("user12345"),
         roles=[user_role],
     )
     db.add_all([admin_user, demo_user])

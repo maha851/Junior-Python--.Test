@@ -14,7 +14,7 @@ class UserCreate(BaseModel):
     @model_validator(mode="after")
     def passwords_match(self) -> "UserCreate":
         if self.password != self.password_repeat:
-            raise ValueError("passwords do not match")
+            raise ValueError("Пароли не совпадают")
         return self
 
 

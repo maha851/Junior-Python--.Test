@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import bearer_scheme, get_current_user
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import create_access_token, get_password_hash, verify_password
 from app.db.session import get_db
 from app.models.auth import AuthToken, Role, User
 from app.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserRead, UserUpdate
@@ -25,7 +25,7 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
         last_name=payload.last_name,
         first_name=payload.first_name,
         middle_name=payload.middle_name,
-        hashed_password=hash_password(payload.password),
+        hashed_password=get_password_hash(payload.password),
     )
     if user_role:
         user.roles.append(user_role)
@@ -40,8 +40,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     user = db.scalar(
         select(User).options(selectinload(User.roles)).where(User.email == payload.email)
     )
-    if user is None or not user.is_active or not verify_password(payload.password, user.hashed_password):
+    if user is None or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="account is deactivated")
 
     token, jti, expires_at = create_access_token(user.id)
     db.add(AuthToken(jti=jti, user_id=user.id, expires_at=expires_at))

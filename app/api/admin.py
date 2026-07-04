@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_admin
+from app.api.deps import PermissionChecker, get_current_admin
 from app.db.session import get_db
 from app.models.auth import AccessRoleRule, BusinessElement, Role, User
 from app.schemas.auth import (
@@ -21,12 +21,21 @@ from app.schemas.auth import (
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
 
 
-@router.get("/roles", response_model=list[RoleRead])
+@router.get(
+    "/roles",
+    response_model=list[RoleRead],
+    dependencies=[Depends(PermissionChecker("access_rules:read"))],
+)
 def list_roles(db: Session = Depends(get_db)) -> list[Role]:
     return list(db.scalars(select(Role).order_by(Role.id)))
 
 
-@router.post("/roles", response_model=RoleRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/roles",
+    response_model=RoleRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PermissionChecker("access_rules:create"))],
+)
 def create_role(payload: RoleCreate, db: Session = Depends(get_db)) -> Role:
     role = Role(**payload.model_dump())
     db.add(role)
@@ -35,7 +44,11 @@ def create_role(payload: RoleCreate, db: Session = Depends(get_db)) -> Role:
     return role
 
 
-@router.patch("/roles/{role_id}", response_model=RoleRead)
+@router.patch(
+    "/roles/{role_id}",
+    response_model=RoleRead,
+    dependencies=[Depends(PermissionChecker("access_rules:update"))],
+)
 def update_role(role_id: int, payload: RoleUpdate, db: Session = Depends(get_db)) -> Role:
     role = db.get(Role, role_id)
     if role is None:
@@ -47,7 +60,11 @@ def update_role(role_id: int, payload: RoleUpdate, db: Session = Depends(get_db)
     return role
 
 
-@router.delete("/roles/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/roles/{role_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(PermissionChecker("access_rules:delete"))],
+)
 def delete_role(role_id: int, db: Session = Depends(get_db)) -> None:
     role = db.get(Role, role_id)
     if role is None:
@@ -56,12 +73,21 @@ def delete_role(role_id: int, db: Session = Depends(get_db)) -> None:
     db.commit()
 
 
-@router.get("/elements", response_model=list[BusinessElementRead])
+@router.get(
+    "/elements",
+    response_model=list[BusinessElementRead],
+    dependencies=[Depends(PermissionChecker("access_rules:read"))],
+)
 def list_elements(db: Session = Depends(get_db)) -> list[BusinessElement]:
     return list(db.scalars(select(BusinessElement).order_by(BusinessElement.id)))
 
 
-@router.post("/elements", response_model=BusinessElementRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/elements",
+    response_model=BusinessElementRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PermissionChecker("access_rules:create"))],
+)
 def create_element(payload: BusinessElementCreate, db: Session = Depends(get_db)) -> BusinessElement:
     element = BusinessElement(**payload.model_dump())
     db.add(element)
@@ -70,7 +96,11 @@ def create_element(payload: BusinessElementCreate, db: Session = Depends(get_db)
     return element
 
 
-@router.patch("/elements/{element_id}", response_model=BusinessElementRead)
+@router.patch(
+    "/elements/{element_id}",
+    response_model=BusinessElementRead,
+    dependencies=[Depends(PermissionChecker("access_rules:update"))],
+)
 def update_element(
     element_id: int, payload: BusinessElementUpdate, db: Session = Depends(get_db)
 ) -> BusinessElement:
@@ -84,7 +114,11 @@ def update_element(
     return element
 
 
-@router.delete("/elements/{element_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/elements/{element_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(PermissionChecker("access_rules:delete"))],
+)
 def delete_element(element_id: int, db: Session = Depends(get_db)) -> None:
     element = db.get(BusinessElement, element_id)
     if element is None:
@@ -93,12 +127,21 @@ def delete_element(element_id: int, db: Session = Depends(get_db)) -> None:
     db.commit()
 
 
-@router.get("/rules", response_model=list[RuleRead])
+@router.get(
+    "/rules",
+    response_model=list[RuleRead],
+    dependencies=[Depends(PermissionChecker("access_rules:read"))],
+)
 def list_rules(db: Session = Depends(get_db)) -> list[AccessRoleRule]:
     return list(db.scalars(select(AccessRoleRule).order_by(AccessRoleRule.id)))
 
 
-@router.post("/rules", response_model=RuleRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/rules",
+    response_model=RuleRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PermissionChecker("access_rules:create"))],
+)
 def create_rule(payload: RuleCreate, db: Session = Depends(get_db)) -> AccessRoleRule:
     rule = AccessRoleRule(**payload.model_dump())
     db.add(rule)
@@ -107,7 +150,11 @@ def create_rule(payload: RuleCreate, db: Session = Depends(get_db)) -> AccessRol
     return rule
 
 
-@router.patch("/rules/{rule_id}", response_model=RuleRead)
+@router.patch(
+    "/rules/{rule_id}",
+    response_model=RuleRead,
+    dependencies=[Depends(PermissionChecker("access_rules:update"))],
+)
 def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)) -> AccessRoleRule:
     rule = db.get(AccessRoleRule, rule_id)
     if rule is None:
@@ -119,7 +166,11 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
     return rule
 
 
-@router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/rules/{rule_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(PermissionChecker("access_rules:delete"))],
+)
 def delete_rule(rule_id: int, db: Session = Depends(get_db)) -> None:
     rule = db.get(AccessRoleRule, rule_id)
     if rule is None:
@@ -128,7 +179,11 @@ def delete_rule(rule_id: int, db: Session = Depends(get_db)) -> None:
     db.commit()
 
 
-@router.post("/users/{user_id}/roles", response_model=list[RoleRead])
+@router.post(
+    "/users/{user_id}/roles",
+    response_model=list[RoleRead],
+    dependencies=[Depends(PermissionChecker("access_rules:update"))],
+)
 def assign_role(user_id: int, payload: UserRoleAssign, db: Session = Depends(get_db)) -> list[Role]:
     user = db.get(User, user_id)
     role = db.get(Role, payload.role_id)
@@ -141,7 +196,11 @@ def assign_role(user_id: int, payload: UserRoleAssign, db: Session = Depends(get
     return user.roles
 
 
-@router.delete("/users/{user_id}/roles/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/users/{user_id}/roles/{role_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(PermissionChecker("access_rules:update"))],
+)
 def revoke_role(user_id: int, role_id: int, db: Session = Depends(get_db)) -> None:
     user = db.get(User, user_id)
     role = db.get(Role, role_id)

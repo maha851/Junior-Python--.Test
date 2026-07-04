@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import PermissionChecker, get_current_user
 from app.db.session import get_db
 from app.models.auth import User
 from app.services.authorization import ensure_permission
@@ -34,7 +34,7 @@ def get_mock_object(collection: list[dict], item_id: int) -> dict:
     return item
 
 
-@router.get("/products")
+@router.get("/products", dependencies=[Depends(PermissionChecker("products:read"))])
 def list_products(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -43,7 +43,7 @@ def list_products(
     return PRODUCTS
 
 
-@router.get("/products/{product_id}")
+@router.get("/products/{product_id}", dependencies=[Depends(PermissionChecker("products:read"))])
 def get_product(
     product_id: int,
     current_user: User = Depends(get_current_user),
@@ -54,7 +54,11 @@ def get_product(
     return item
 
 
-@router.post("/products", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/products",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PermissionChecker("products:create"))],
+)
 def create_product(
     payload: MockCreate,
     current_user: User = Depends(get_current_user),
@@ -64,7 +68,7 @@ def create_product(
     return {"id": 100, "name": payload.name, "owner_id": current_user.id}
 
 
-@router.patch("/products/{product_id}")
+@router.patch("/products/{product_id}", dependencies=[Depends(PermissionChecker("products:update"))])
 def update_product(
     product_id: int,
     payload: MockUpdate,
@@ -76,7 +80,11 @@ def update_product(
     return {**item, "name": payload.name}
 
 
-@router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/products/{product_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(PermissionChecker("products:delete"))],
+)
 def delete_product(
     product_id: int,
     current_user: User = Depends(get_current_user),
@@ -86,7 +94,7 @@ def delete_product(
     ensure_permission(db, current_user, "products", "delete", owner_id=item["owner_id"])
 
 
-@router.get("/orders")
+@router.get("/orders", dependencies=[Depends(PermissionChecker("orders:read"))])
 def list_orders(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -95,7 +103,7 @@ def list_orders(
     return ORDERS
 
 
-@router.get("/orders/{order_id}")
+@router.get("/orders/{order_id}", dependencies=[Depends(PermissionChecker("orders:read"))])
 def get_order(
     order_id: int,
     current_user: User = Depends(get_current_user),
@@ -106,7 +114,11 @@ def get_order(
     return item
 
 
-@router.post("/orders", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/orders",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(PermissionChecker("orders:create"))],
+)
 def create_order(
     payload: MockCreate,
     current_user: User = Depends(get_current_user),
@@ -116,7 +128,7 @@ def create_order(
     return {"id": 100, "number": payload.name, "owner_id": current_user.id}
 
 
-@router.patch("/orders/{order_id}")
+@router.patch("/orders/{order_id}", dependencies=[Depends(PermissionChecker("orders:update"))])
 def update_order(
     order_id: int,
     payload: MockUpdate,
@@ -128,7 +140,11 @@ def update_order(
     return {**item, "number": payload.name}
 
 
-@router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/orders/{order_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(PermissionChecker("orders:delete"))],
+)
 def delete_order(
     order_id: int,
     current_user: User = Depends(get_current_user),
