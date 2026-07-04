@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import PermissionChecker, get_current_user
 from app.db.session import get_db
 from app.models.auth import User
-from app.services.authorization import ensure_permission
+from app.services.authorization import ensure_permission, has_rule_permission
 
 router = APIRouter(prefix="/business", tags=["business"])
 
@@ -27,6 +27,19 @@ class MockUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
+def get_readable_objects(
+    db: Session,
+    current_user: User,
+    element_slug: str,
+    collection: list[dict],
+) -> list[dict]:
+    if has_rule_permission(db, current_user, element_slug, "read_all_permission"):
+        return collection
+    if has_rule_permission(db, current_user, element_slug, "read_permission"):
+        return [item for item in collection if item["owner_id"] == current_user.id]
+    raise HTTPException(status_code=403, detail="Forbidden")
+
+
 def get_mock_object(collection: list[dict], item_id: int) -> dict:
     item = next((item for item in collection if item["id"] == item_id), None)
     if item is None:
@@ -39,8 +52,7 @@ def list_products(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    ensure_permission(db, current_user, "products", "read")
-    return PRODUCTS
+    return get_readable_objects(db, current_user, "products", PRODUCTS)
 
 
 @router.get("/products/{product_id}", dependencies=[Depends(PermissionChecker("products:read"))])
@@ -99,8 +111,7 @@ def list_orders(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    ensure_permission(db, current_user, "orders", "read")
-    return ORDERS
+    return get_readable_objects(db, current_user, "orders", ORDERS)
 
 
 @router.get("/orders/{order_id}", dependencies=[Depends(PermissionChecker("orders:read"))])

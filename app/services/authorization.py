@@ -25,6 +25,33 @@ def ensure_admin(user: User) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="admin role required")
 
 
+def has_rule_permission(
+    db: Session,
+    user: User,
+    element_slug: str,
+    permission_field: str,
+) -> bool:
+    if is_admin(user):
+        return True
+
+    element = db.scalar(select(BusinessElement).where(BusinessElement.slug == element_slug))
+    if element is None:
+        return False
+
+    role_ids = [role.id for role in user.roles]
+    if not role_ids:
+        return False
+
+    rules = db.scalars(
+        select(AccessRoleRule).where(
+            AccessRoleRule.element_id == element.id,
+            AccessRoleRule.role_id.in_(role_ids),
+        )
+    ).all()
+
+    return any(getattr(rule, permission_field) for rule in rules)
+
+
 def ensure_permission(
     db: Session,
     user: User,

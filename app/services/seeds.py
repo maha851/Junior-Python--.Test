@@ -80,6 +80,14 @@ def seed_demo_data(db: Session) -> None:
         hashed_password=get_password_hash("admin12345"),
         roles=[admin],
     )
+    manager_user = User(
+        email="manager@example.com",
+        last_name="Manager",
+        first_name="Demo",
+        middle_name=None,
+        hashed_password=get_password_hash("manager12345"),
+        roles=[manager],
+    )
     demo_user = User(
         email="user@example.com",
         last_name="User",
@@ -88,5 +96,5 @@ def seed_demo_data(db: Session) -> None:
         hashed_password=get_password_hash("user12345"),
         roles=[user_role],
     )
-    db.add_all([admin_user, demo_user])
+    db.add_all([admin_user, manager_user, demo_user])
     db.commit()
