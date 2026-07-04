@@ -10,9 +10,8 @@ from app.services.seeds import seed_demo_data
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db = SessionLocal()
-    seed_demo_data(db)
-    db.close()
+    async with SessionLocal() as db:
+        await seed_demo_data(db)
     yield
 
 
@@ -24,7 +23,7 @@ app.include_router(business.router)
 
 
 @app.get("/health")
-def health():
+async def health():
     return {"status": "ok"}
 
 

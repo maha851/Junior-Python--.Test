@@ -1,6 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auth import AccessRoleRule, BusinessElement, User
 
@@ -25,8 +25,8 @@ def ensure_admin(user: User) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="admin role required")
 
 
-def has_rule_permission(
-    db: Session,
+async def has_rule_permission(
+    db: AsyncSession,
     user: User,
     element_slug: str,
     permission_field: str,
@@ -34,7 +34,7 @@ def has_rule_permission(
     if is_admin(user):
         return True
 
-    element = db.scalar(select(BusinessElement).where(BusinessElement.slug == element_slug))
+    element = await db.scalar(select(BusinessElement).where(BusinessElement.slug == element_slug))
     if element is None:
         return False
 
@@ -42,18 +42,19 @@ def has_rule_permission(
     if not role_ids:
         return False
 
-    rules = db.scalars(
+    result = await db.scalars(
         select(AccessRoleRule).where(
             AccessRoleRule.element_id == element.id,
             AccessRoleRule.role_id.in_(role_ids),
         )
-    ).all()
+    )
+    rules = result.all()
 
     return any(getattr(rule, permission_field) for rule in rules)
 
 
-def ensure_permission(
-    db: Session,
+async def ensure_permission(
+    db: AsyncSession,
     user: User,
     element_slug: str,
     action: str,
@@ -62,7 +63,7 @@ def ensure_permission(
     if is_admin(user):
         return
 
-    element = db.scalar(select(BusinessElement).where(BusinessElement.slug == element_slug))
+    element = await db.scalar(select(BusinessElement).where(BusinessElement.slug == element_slug))
     if element is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="business element not found")
 
@@ -70,12 +71,13 @@ def ensure_permission(
     if not role_ids:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    rules = db.scalars(
+    result = await db.scalars(
         select(AccessRoleRule).where(
             AccessRoleRule.element_id == element.id,
             AccessRoleRule.role_id.in_(role_ids),
         )
-    ).all()
+    )
+    rules = result.all()
 
     if action == "create" and any(rule.create_permission for rule in rules):
         return

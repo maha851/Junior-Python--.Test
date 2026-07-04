@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import PermissionChecker, get_current_user
 from app.db.session import get_db
@@ -27,15 +27,15 @@ class MockUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
-def get_readable_objects(
-    db: Session,
+async def get_readable_objects(
+    db: AsyncSession,
     current_user: User,
     element_slug: str,
     collection: list[dict],
 ) -> list[dict]:
-    if has_rule_permission(db, current_user, element_slug, "read_all_permission"):
+    if await has_rule_permission(db, current_user, element_slug, "read_all_permission"):
         return collection
-    if has_rule_permission(db, current_user, element_slug, "read_permission"):
+    if await has_rule_permission(db, current_user, element_slug, "read_permission"):
         return [item for item in collection if item["owner_id"] == current_user.id]
     raise HTTPException(status_code=403, detail="Forbidden")
 
@@ -43,26 +43,26 @@ def get_readable_objects(
 def get_mock_object(collection: list[dict], item_id: int) -> dict:
     item = next((item for item in collection if item["id"] == item_id), None)
     if item is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="object not found")
+        raise HTTPException(status_code=404, detail="object not found")
     return item
 
 
 @router.get("/products", dependencies=[Depends(PermissionChecker("products:read"))])
-def list_products(
+async def list_products(
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
-    return get_readable_objects(db, current_user, "products", PRODUCTS)
+    return await get_readable_objects(db, current_user, "products", PRODUCTS)
 
 
 @router.get("/products/{product_id}", dependencies=[Depends(PermissionChecker("products:read"))])
-def get_product(
+async def get_product(
     product_id: int,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     item = get_mock_object(PRODUCTS, product_id)
-    ensure_permission(db, current_user, "products", "read", owner_id=item["owner_id"])
+    await ensure_permission(db, current_user, "products", "read", owner_id=item["owner_id"])
     return item
 
 
@@ -71,24 +71,24 @@ def get_product(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(PermissionChecker("products:create"))],
 )
-def create_product(
+async def create_product(
     payload: MockCreate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
-    ensure_permission(db, current_user, "products", "create")
+    await ensure_permission(db, current_user, "products", "create")
     return {"id": 100, "name": payload.name, "owner_id": current_user.id}
 
 
 @router.patch("/products/{product_id}", dependencies=[Depends(PermissionChecker("products:update"))])
-def update_product(
+async def update_product(
     product_id: int,
     payload: MockUpdate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     item = get_mock_object(PRODUCTS, product_id)
-    ensure_permission(db, current_user, "products", "update", owner_id=item["owner_id"])
+    await ensure_permission(db, current_user, "products", "update", owner_id=item["owner_id"])
     return {**item, "name": payload.name}
 
 
@@ -97,31 +97,31 @@ def update_product(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(PermissionChecker("products:delete"))],
 )
-def delete_product(
+async def delete_product(
     product_id: int,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> None:
     item = get_mock_object(PRODUCTS, product_id)
-    ensure_permission(db, current_user, "products", "delete", owner_id=item["owner_id"])
+    await ensure_permission(db, current_user, "products", "delete", owner_id=item["owner_id"])
 
 
 @router.get("/orders", dependencies=[Depends(PermissionChecker("orders:read"))])
-def list_orders(
+async def list_orders(
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
-    return get_readable_objects(db, current_user, "orders", ORDERS)
+    return await get_readable_objects(db, current_user, "orders", ORDERS)
 
 
 @router.get("/orders/{order_id}", dependencies=[Depends(PermissionChecker("orders:read"))])
-def get_order(
+async def get_order(
     order_id: int,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     item = get_mock_object(ORDERS, order_id)
-    ensure_permission(db, current_user, "orders", "read", owner_id=item["owner_id"])
+    await ensure_permission(db, current_user, "orders", "read", owner_id=item["owner_id"])
     return item
 
 
@@ -130,24 +130,24 @@ def get_order(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(PermissionChecker("orders:create"))],
 )
-def create_order(
+async def create_order(
     payload: MockCreate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
-    ensure_permission(db, current_user, "orders", "create")
+    await ensure_permission(db, current_user, "orders", "create")
     return {"id": 100, "number": payload.name, "owner_id": current_user.id}
 
 
 @router.patch("/orders/{order_id}", dependencies=[Depends(PermissionChecker("orders:update"))])
-def update_order(
+async def update_order(
     order_id: int,
     payload: MockUpdate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     item = get_mock_object(ORDERS, order_id)
-    ensure_permission(db, current_user, "orders", "update", owner_id=item["owner_id"])
+    await ensure_permission(db, current_user, "orders", "update", owner_id=item["owner_id"])
     return {**item, "number": payload.name}
 
 
@@ -156,10 +156,10 @@ def update_order(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(PermissionChecker("orders:delete"))],
 )
-def delete_order(
+async def delete_order(
     order_id: int,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> None:
     item = get_mock_object(ORDERS, order_id)
-    ensure_permission(db, current_user, "orders", "delete", owner_id=item["owner_id"])
+    await ensure_permission(db, current_user, "orders", "delete", owner_id=item["owner_id"])

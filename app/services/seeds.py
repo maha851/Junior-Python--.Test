@@ -1,12 +1,12 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import get_password_hash
 from app.models.auth import AccessRoleRule, BusinessElement, Role, User
 
 
-def seed_demo_data(db: Session) -> None:
-    if db.scalar(select(Role).where(Role.slug == "admin")):
+async def seed_demo_data(db: AsyncSession) -> None:
+    if await db.scalar(select(Role).where(Role.slug == "admin")):
         return
 
     admin = Role(slug="admin", name="Administrator")
@@ -18,7 +18,7 @@ def seed_demo_data(db: Session) -> None:
     orders = BusinessElement(slug="orders", name="Orders", description="Mock customer orders")
     access_rules = BusinessElement(slug="access_rules", name="Access rules", description="RBAC management")
     db.add_all([products, orders, access_rules])
-    db.flush()
+    await db.flush()
 
     for role in (admin,):
         for element in (products, orders, access_rules):
@@ -97,4 +97,4 @@ def seed_demo_data(db: Session) -> None:
         roles=[user_role],
     )
     db.add_all([admin_user, manager_user, demo_user])
-    db.commit()
+    await db.commit()
