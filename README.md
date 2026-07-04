@@ -1,11 +1,18 @@
-# Custom Auth API
+# FastAPI Auth API
 
-Backend-приложение на FastAPI, SQLAlchemy, Alembic и PostgreSQL для тестового задания: собственная аутентификация, logout с отзывом токена, мягкое удаление пользователя и управляемая через БД система авторизации.
+Небольшой API для тестового задания. Сделал регистрацию, вход по JWT, logout, мягкое удаление пользователя и простую проверку прав через роли.
 
-## Запуск
+## Что использовал
 
-1. Создайте БД PostgreSQL, например `auth_app`.
-2. Установите зависимости:
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- Alembic
+- JWT
+
+## Как запустить
+
+Создать виртуальное окружение и поставить зависимости:
 
 ```bash
 python3 -m venv .venv
@@ -13,97 +20,66 @@ python3 -m venv .venv
 pip install -r requirements.txt
 ```
 
-3. Настройте переменные окружения:
+Создать файл `.env` в корне проекта:
 
-```bash
-cp .env.example .env
-export DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/auth_app"
-export SECRET_KEY="local-secret"
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASS=postgres
+DB_NAME=auth_app
+
+SECRET_KEY=local-secret-key
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=60
 ```
 
-4. Примените миграции и запустите API:
+Применить миграции и запустить проект:
 
 ```bash
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Документация FastAPI будет доступна на `http://127.0.0.1:8000/docs`.
+Swagger будет здесь:
 
-## Демо-доступы
-
-При старте приложение заполняет минимальные тестовые данные, если роль `admin` еще не создана:
-
-- `admin@example.com` / `admin12345` - администратор
-- `user@example.com` / `user12345` - обычный пользователь
-
-## Аутентификация
-
-После `POST /auth/login` клиент получает JWT:
-
-```json
-{
-  "access_token": "...",
-  "token_type": "bearer"
-}
+```text
+http://127.0.0.1:8000/docs
 ```
 
-Дальше токен передается в заголовке:
+## Тестовые пользователи
 
-```http
-Authorization: Bearer <access_token>
-```
+При первом запуске добавляются пользователи:
 
-JWT содержит `sub` с id пользователя и `jti` с идентификатором конкретной сессии. Таблица `auth_tokens` хранит выданные `jti`, срок действия и `revoked_at`. Поэтому `POST /auth/logout` реально отзывает текущий токен, а не просто просит клиента удалить его.
+- `admin@example.com` / `admin12345`
+- `user@example.com` / `user12345`
 
-Мягкое удаление пользователя реализовано через `DELETE /auth/me`: у записи выставляется `is_active = false`, активные токены отзываются, повторный login невозможен.
+## Основные ручки
 
-## Схема авторизации
+Auth:
 
-Система доступа отделена от бизнес-объектов и хранится в таблицах:
+- `POST /auth/register`
+- `POST /auth/login`
+- `POST /auth/logout`
+- `GET /auth/me`
+- `PATCH /auth/me`
+- `DELETE /auth/me`
 
-- `users` - учетные записи пользователей.
-- `roles` - роли (`admin`, `manager`, `user`).
-- `user_roles` - связь многие-ко-многим между пользователями и ролями.
-- `business_elements` - защищаемые блоки приложения, например `products`, `orders`, `access_rules`.
-- `access_role_rules` - матрица прав роли к элементу.
+Admin:
 
-Поля прав в `access_role_rules`:
+- `/admin/roles`
+- `/admin/elements`
+- `/admin/rules`
+- `POST /admin/users/{user_id}/roles`
+- `DELETE /admin/users/{user_id}/roles/{role_id}`
 
-- `read_permission` - чтение своих объектов.
-- `read_all_permission` - чтение всех объектов.
-- `create_permission` - создание объектов.
-- `update_permission` - изменение своих объектов.
-- `update_all_permission` - изменение всех объектов.
-- `delete_permission` - удаление своих объектов.
-- `delete_all_permission` - удаление всех объектов.
-
-В mock-views у объектов есть `owner_id`. Если пользователь запрашивает конкретный объект, система сначала проверяет право `*_all_permission`; если его нет, проверяет обычное право и совпадение `owner_id == current_user.id`. Запросы списков требуют `read_all_permission`.
-
-Если пользователь не определен по токену, API возвращает `401`. Если пользователь определен, но права нет, API возвращает `403`.
-
-## Основные endpoints
-
-- `POST /auth/register` - регистрация.
-- `POST /auth/login` - вход.
-- `POST /auth/logout` - выход и отзыв текущего токена.
-- `GET /auth/me` - текущий профиль.
-- `PATCH /auth/me` - обновление профиля.
-- `DELETE /auth/me` - мягкое удаление аккаунта.
-
-Администраторские endpoints:
-
-- `/admin/roles` - CRUD ролей.
-- `/admin/elements` - CRUD защищаемых элементов.
-- `/admin/rules` - CRUD правил доступа.
-- `POST /admin/users/{user_id}/roles` - назначение роли.
-- `DELETE /admin/users/{user_id}/roles/{role_id}` - снятие роли.
-
-Mock business endpoints:
+Mock endpoints:
 
 - `/business/products`
-- `/business/products/{product_id}`
 - `/business/orders`
-- `/business/orders/{order_id}`
 
-Для них реализованы методы `GET`, `POST`, `PATCH`, `DELETE` с проверкой правил доступа.
+## Коротко по логике
+
+После login возвращается JWT. В токене есть id пользователя и id токена. При logout токен помечается как отозванный в базе.
+
+Права хранятся в таблице `access_role_rules`. Есть права на свои записи и права на все записи. Для примера бизнес-данные сделаны моками в коде.
